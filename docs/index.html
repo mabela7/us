@@ -187,6 +187,8 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 .bp{position:relative;width:fit-content;max-width:86%;white-space:pre-wrap;overflow-wrap:anywhere}
 .bo{display:flex;flex-direction:column;gap:8px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
 .linklike{border:0;background:none;color:inherit;padding:0;font:inherit;text-align:left;cursor:pointer}.linklike:hover{text-decoration:underline}
+.chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
+.item.sel .chk{background:var(--acc);border-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -210,9 +212,11 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 <div class="modal" id="sm"><div class="box"><h2>Save background?</h2><p>You changed this chat's background.</p><div class="btns"><button class="no" data-act="fpdiscard">Discard</button><button style="background:var(--acc)" data-act="fpsave">Save</button></div></div></div>
 <!-- send bubble to... -->
 <div class="modal" id="pm"><div class="box" style="text-align:left"><h2 style="text-align:center">Send bubble to</h2><div id="pl" style="max-height:52dvh;overflow:auto;margin-bottom:14px"></div><button class="btn soft full" data-act="pclose">Cancel</button></div></div>
+<!-- pick who gets a Moment -->
+<div class="modal" id="sp"><div class="box" style="text-align:left"><h2 style="text-align:center">Share Moment with</h2><div id="spl" style="max-height:50dvh;overflow:auto;margin-bottom:14px"></div><div class="btns"><button class="no" data-act="spclose">Cancel</button><button style="background:var(--acc)" data-act="spgo">Share</button></div></div></div>
 <!-- long-press menu -->
 <div class="ov" id="ov" data-act="closemenu"></div>
-<div class="menu" id="menu"><button data-act="reply">↩ Reply</button><button data-act="copy">📋 Copy</button><button data-act="dl" id="mdl">⬇ Download</button><button class="del" data-act="del" id="mdel">⌫ Delete</button></div>
+<div class="menu" id="menu"><button data-act="reply">↩ Reply</button><button data-act="edit" id="med">✏ Edit</button><button data-act="copy">📋 Copy</button><button data-act="dl" id="mdl">⬇ Download</button><button class="del" data-act="del" id="mdel">⌫ Delete</button></div>
 <!-- delete box -->
 <div class="modal" id="dm"><div class="box"><h2 id="dh">Delete for both?</h2><p id="dp">This can't be undone.</p><div class="btns"><button class="no" data-act="dno">No</button><button class="red" data-act="dyes">Yes</button></div></div></div>
 <!-- call box -->
@@ -399,7 +403,7 @@ async function download(m){
 }
 
 /* ===== STATE: S.chat = uid of open chat, S.page = chats | feed | me, S.reply = message being replied to ===== */
-const S={me:null,mode:"in",page:"chats",chat:null,q:"",users:{},chats:{},reads:{},posts:[],likes:{},msgs:[],pf:null,reply:null,menu:null,inc:null,mom:{},th:null,cr:null,pdel:null,set:{},bub:{},bto:{},aud:"all",feedTab:"shared"};
+const S={me:null,mode:"in",page:"chats",chat:null,q:"",users:{},chats:{},reads:{},posts:[],likes:{},msgs:[],pf:null,reply:null,menu:null,inc:null,mom:{},th:null,cr:null,pdel:null,set:{},bub:{},bto:{},aud:"all",feedTab:"shared",edit:null,sp:null};
 const isUnread=(c,v)=>v.by!==S.me.uid&&v.t>(S.reads[c]||0);
 const msgOf=id=>S.msgs.find(m=>m.id===id)||allMoments().find(m=>m.id===id);
 
@@ -433,12 +437,55 @@ onAuthStateChanged(auth,u=>{
 });
 function openChat(uid){
   if(uid===S.me.uid)return;
-  S.chat=uid;setPresence(uid);S.msgs=[];S.reply=null;const cid=cidOf(S.me.uid,uid);
+  S.chat=uid;setPresence(uid);S.msgs=[];S.reply=null;S.edit=null;const cid=cidOf(S.me.uid,uid);
   offMsgs=onValue(query(ref(db,`chats/${cid}/msgs`),limitToLast(100)),s=>{
     S.msgs=Object.entries(s.val()||{}).map(([id,m])=>({id,...m})).sort((a,b)=>a.t-b.t);
     set(ref(db,`reads/${S.me.uid}/${cid}`),Date.now());fill();
   });
   draw();
+}
+/* ===== KEEP THE CHAT LIST HONEST: preview text + unread dot always match what is really left ===== */
+const lastOf=m=>{
+  if(m.text)return m.text;
+  if(m.call)return "📞 Call";
+  if(m.bub)return "🎨 Bubble";
+  const kind=kindOf(m),ext=fileExt(m);
+  return kind==="gif"?"GIF":["image","video","audio"].includes(kind)?ext:kind==="pdf"?"PDF":kind==="txt"?"TXT":ext;
+};
+async function refreshLast(cid,other){
+  const me=S.me.uid;
+  try{
+    const s=await get(query(ref(db,`chats/${cid}/msgs`),limitToLast(1)));
+    const e=Object.values(s.val()||{})[0];
+    const v=e?{last:lastOf(e),t:e.t,by:e.from}:{last:"",t:0,by:me};
+    await update(ref(db),{[`userChats/${me}/${cid}`]:{with:other,...v},[`userChats/${other}/${cid}`]:{with:me,...v}});
+  }catch(err){console.error(err)}
+}
+/* delete one message: also its Shared-tab copy, then fix the chat list */
+async function delMsg(id){
+  const o=S.chat,cid=cidOf(S.me.uid,o),m=S.msgs.find(x=>x.id===id);
+  try{
+    await remove(ref(db,`chats/${cid}/msgs/${id}`));
+    if(m?.url){
+      const s=await get(ref(db,`moments/${cid}`)),out={};
+      Object.entries(s.val()||{}).forEach(([k,v])=>{if(v.url===m.url)out[`moments/${cid}/${k}`]=null});
+      if(Object.keys(out).length)await update(ref(db),out);
+    }
+  }catch(e){toast(e.message)}
+  refreshLast(cid,o);
+}
+/* delete a Moment: for a shared post also pull the "X shared a Moment" notices out of every chat */
+async function delMoment(m){
+  try{await update(ref(db),{[mpath(m)]:null,["likes/"+m.id]:null})}catch(e){return toast(e.message)}
+  if(m.cid)return;  /* private file: the chat message stays */
+  for(const uid of Object.keys(m.sharedTo||Object.fromEntries(friendIds().map(u=>[u,1])))){
+    const cid=cidOf(S.me.uid,uid);
+    try{
+      const s=await get(query(ref(db,`chats/${cid}/msgs`),limitToLast(200))),o={};
+      Object.entries(s.val()||{}).forEach(([k,v])=>{if(v.momentId===m.id)o[`chats/${cid}/msgs/${k}`]=null});
+      if(Object.keys(o).length){await update(ref(db),o);await refreshLast(cid,uid)}
+    }catch{}
+  }
 }
 async function send(m){
   const me=S.me.uid,cid=cidOf(me,S.chat),t=serverTime(),to=S.chat;
@@ -631,7 +678,7 @@ const msgHTML=m=>{
   else if(k==="audio")b+=audioPlayerHTML(m,u);
   else if(k!=="msg")b+=`<div class="fc" data-act="view" data-id="${m.id}">${ic("file")}<span class="ell">${esc(fileExt(m))}</span></div>`;
   if(k==="image"||k==="video")b+=`<div style="font-size:11px;opacity:.7;margin-top:4px">${esc(fileExt(m))}</div>`;
-  return `<div class="mr ${me?"me":""}" data-id="${m.id}"><div class="b ${me?"me":""}${md}"${md?"":` style="${bubStyle(m.from)}"`}>${b}${esc(m.text||"")}${md?"":stkHTML(bubOf(m.from)[0])}</div><div class="mt">${fmtT(m.t)}</div></div>`;
+  return `<div class="mr ${me?"me":""}" data-id="${m.id}"><div class="b ${me?"me":""}${md}"${md?"":` style="${bubStyle(m.from)}"`}>${b}${esc(m.text||"")}${md?"":stkHTML(bubOf(m.from)[0])}</div><div class="mt">${fmtT(m.t)}${m.edited?" · edited":""}</div></div>`;
 };
 const rowHTML=(uid,sub,t,pip,cid)=>`<div class="item" data-act="open" data-uid="${uid}"${cid?` data-cid="${esc(cid)}"`:""}>${av(uid)}<div class="grow"><b class="ell">${esc(nm(uid))}</b><div class="mut small ell">${esc(sub)}</div></div>${t?`<span class="mut small">${when(t)}</span>`:""}${pip?'<i class="pip"></i>':""}</div>`;
 const listHTML=()=>{
@@ -643,7 +690,7 @@ const friendIds=()=>[...new Set(Object.values(S.chats).map(c=>c.with).filter(u=>
 const allMoments=()=>[
   ...S.posts.map(p=>({...p,cid:"",url:p.url||p.img||"",mime:p.mime||(p.img?"image/*":"")})),
   ...Object.entries(S.mom).flatMap(([cid,o])=>Object.entries(o).map(([id,m])=>({id,cid,...m})))
-].filter(m=>m.uid===S.me?.uid||friendIds().includes(m.uid)).sort((a,b)=>(b.t||0)-(a.t||0));
+].filter(m=>m.uid===S.me?.uid||(m.cid?friendIds().includes(m.uid):m.sharedTo?!!m.sharedTo[S.me?.uid]:friendIds().includes(m.uid))).sort((a,b)=>(b.t||0)-(a.t||0));
 const visibleMoments=()=>{
   const ms=allMoments(),friends=friendIds();
   // Shared is exclusively private chat media. Mine/Friends are exclusively public posts.
@@ -657,7 +704,7 @@ const momentHTML=(m,inThread)=>{
   const k=kindOf(m),u=esc(m.url||""),n=Object.keys(likesFor(m)),nc=Object.keys(m.comments||{}).length;
   const peer=m.cid?m.cid.split("_").find(x=>x&&x!==m.uid):"";
   const media=k==="gif"?`<img class="pic" style="width:auto;max-width:100%;max-height:320px;object-fit:contain" src="${u}" loading="lazy" alt="GIF">`:k==="image"?`<img class="pic" src="${u}" loading="lazy" data-act="view" data-id="${m.id}">`:k==="video"?vpHTML(m):k==="audio"?audioPlayerHTML(m,u):k!=="msg"?`<div class="fc" data-act="view" data-id="${m.id}">${ic("file")}<span class="ell">${esc(fileExt(m))}</span></div>`:"";
-  const where=m.cid?`Shared privately with <button class="linklike" data-act="thread" data-id="${m.id}">${esc(nm(peer))}</button>`:(m.public?"Public · shared with your chat-list friends":"Shared publicly");
+  const where=m.cid?`Shared privately with <button class="linklike" data-act="thread" data-id="${m.id}">${esc(nm(peer))}</button>`:(m.public?(m.uid===S.me.uid&&m.sharedTo?"Shared with "+Object.keys(m.sharedTo).map(nm).join(", "):"Shared with you"):"Shared publicly");
   return `<div class="card"><div class="row">${av(m.uid,"sm")}<div class="grow"><button class="linklike" data-act="thread" data-id="${m.id}"><b>${esc(nm(m.uid))}</b></button><div class="mut small">${when(m.t)} · ${where}</div></div>${m.uid===S.me.uid?`<button class="ib" data-act="pdel" data-id="${m.id}">${ic("trash")}</button>`:""}</div>${m.text?`<p style="white-space:pre-wrap">${esc(m.text)}</p>`:""}${media?`<div style="margin-top:10px">${media}</div>`:""}${inThread?"":`<div class="act"><button class="${n.includes(S.me.uid)?"on":""}" data-act="like" data-id="${m.id}">${ic("heart")}${n.length}</button><button data-act="thread" data-id="${m.id}">${ic("chat")}${nc}</button>${m.uid===S.me.uid&&m.cid?`<button data-act="shareMoment" data-id="${m.id}">${ic("share")} Share</button>`:""}</div>`}</div>`;
 };
 const profCard=()=>S.editProf
@@ -680,7 +727,7 @@ function draw(){
   }
   const pages={
     chats:`<div class="pad"><input id="q" placeholder="Search people…" value="${esc(S.q)}"><div id="list"></div></div>`,
-    feed:`<div class="pad"><div class="seg" style="margin-bottom:12px"><button class="${S.feedTab==="shared"?"on":""}" data-act="feedtab" data-tab="shared">Shared</button><button class="${S.feedTab==="mine"?"on":""}" data-act="feedtab" data-tab="mine">Mine</button><button class="${S.feedTab==="friends"?"on":""}" data-act="feedtab" data-tab="friends">Friends</button></div><div class="card"><textarea id="ptxt" rows="2" placeholder="Share a public Moment with your chat-list friends…"></textarea><div class="mut small" style="margin:6px 0">Public Moments are shared with everyone in your chat list.</div><div class="row" style="margin-top:10px"><button class="btn soft sm" data-act="pickimg">${ic("clip")} Photo</button><span class="mut small grow ell" id="pname"></span><button class="btn sm" data-act="post">Share publicly</button></div></div><div id="feed"></div></div><input type="file" id="pfile" accept="image/*" hidden>`,
+    feed:`<div class="pad"><div class="seg" style="margin-bottom:12px"><button class="${S.feedTab==="shared"?"on":""}" data-act="feedtab" data-tab="shared">Shared</button><button class="${S.feedTab==="mine"?"on":""}" data-act="feedtab" data-tab="mine">Mine</button><button class="${S.feedTab==="friends"?"on":""}" data-act="feedtab" data-tab="friends">Friends</button></div><div class="card"><textarea id="ptxt" rows="2" placeholder="Write a Moment…"></textarea><div class="mut small" style="margin:6px 0">You pick exactly who gets it.</div><div class="row" style="margin-top:10px"><button class="btn soft sm" data-act="pickimg">${ic("clip")} Photo</button><span class="mut small grow ell" id="pname"></span><button class="btn sm" data-act="post">Share…</button></div></div><div id="feed"></div></div><input type="file" id="pfile" accept="image/*" hidden>`,
     me:`<div class="pad center"><div data-act="avatar" style="display:inline-block;margin-top:20px">${av(S.me.uid,"big")}</div><h2>${esc(nm(S.me.uid))}</h2><div class="mut small">${esc(S.me.email)}</div><p class="mut small">Tap the photo to change it</p>
     ${profCard()}
     <button class="btn soft" data-act="logout">Log out</button>${bubSettings()}</div><input type="file" id="afile" accept="image/*" hidden>`
@@ -697,7 +744,7 @@ function fill(){
   if($("#bprev"))bubPrev();
   if($("#bgal"))$("#bgal").innerHTML=galHTML();
   const m=$("#msgs");
-  if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
+  if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+S.msgs.reduce((a,x)=>a+(x.edited||0),0)+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
   applyBg();
   if($("#list"))$("#list").innerHTML=listHTML();
   if($("#feed")){
@@ -706,9 +753,9 @@ function fill(){
   }
   thFill();
 }
-const rbar=()=>{const r=$("#rb");if(r)r.innerHTML=S.reply?`<div class="rp">${rth(S.reply)}<div class="grow ell"><b>${esc(nm(S.reply.from))}</b><div class="mut ell">${esc(lbl(S.reply))}</div></div><button class="ib" data-act="noreply">✕</button></div>`:""};
+const rbar=()=>{const r=$("#rb");if(r)r.innerHTML=S.edit?`<div class="rp"><span>✏️</span><div class="grow ell"><b>Editing message</b></div><button class="ib" data-act="noedit">✕</button></div>`:S.reply?`<div class="rp">${rth(S.reply)}<div class="grow ell"><b>${esc(nm(S.reply.from))}</b><div class="mut ell">${esc(lbl(S.reply))}</div></div><button class="ib" data-act="noreply">✕</button></div>`:""};
 
-const startReply=m=>{S.reply={id:m.id,from:m.from,text:m.text||"",kind:kindOf(m),url:m.url||"",name:m.name||""};rbar();$("#txt")?.focus();navigator.vibrate?.(15)};
+const startReply=m=>{if(S.edit){S.edit=null;$("#txt").value=""}S.reply={id:m.id,from:m.from,text:m.text||"",kind:kindOf(m),url:m.url||"",name:m.name||""};rbar();$("#txt")?.focus();navigator.vibrate?.(15)};
 
 /* ===== DISCUSSION THREAD: comments under a moment, nested as deep as you like ===== */
 function openThread(id){
@@ -1100,6 +1147,7 @@ const hideMenu=()=>{$("#menu").classList.remove("show");$("#ov").classList.remov
 function showMenu(b){
   const id=b.closest("[data-id]").dataset.id,m=msgOf(id);if(!m)return;S.menu=id;
   $("#mdl").style.display=m.url?"block":"none";$("#mdel").style.display=m.from===S.me.uid?"block":"none";
+  $("#med").style.display=(m.from===S.me.uid&&m.text&&!m.url&&!m.call&&!m.bub&&!m.momentId)?"block":"none";
   const r=b.getBoundingClientRect(),mn=$("#menu");
   mn.style.top=Math.max(70,Math.min(r.bottom+6,innerHeight-200))+"px";mn.style.left=Math.max(8,Math.min(r.left,innerWidth-180))+"px";
   mn.classList.add("show");$("#ov").classList.add("show");navigator.vibrate?.(20);
@@ -1110,7 +1158,7 @@ async function delChat(cid){
   const other=S.chats[cid]?.with||cid.split("_").find(x=>x&&x!==S.me.uid),me=S.me.uid,soft=p=>p.catch(()=>{});
   await soft(remove(ref(db,`chats/${cid}`)));  /* the messages */
   if(other)await soft(update(ref(db),{[`userChats/${other}/${cid}`]:null}));  /* their list entry */
-  await soft(update(ref(db),{[`calls/${cid}`]:null}));
+  await soft(update(ref(db),{[`calls/${cid}`]:null,[`moments/${cid}`]:null}));
   try{await update(ref(db),{[`userChats/${me}/${cid}`]:null,[`reads/${me}/${cid}`]:null});toast("Chat deleted")}  /* my list entry always goes */
   catch(e){toast("Could not delete: "+(e?.message||e))}
 }
@@ -1120,26 +1168,33 @@ async function sendMomentNotice(to,momentId){
   await update(ref(db),{[`userChats/${me}/${cid}`]:{with:to,last:text,t,by:me},[`userChats/${to}/${cid}`]:{with:me,last:text,t,by:me}});
   await notifyPeer(to,"msg",text,cid,false,true);
 }
-async function publishMoment(m){
-  const friends=friendIds(),sharedTo=Object.fromEntries(friends.map(uid=>[uid,true]));
+async function publishMoment(m,friends){
+  const sharedTo=Object.fromEntries(friends.map(uid=>[uid,true]));
   const data={uid:S.me.uid,text:m.text||"",img:m.url||m.img||"",url:m.url||"",mime:m.mime||"",type:m.type||"",format:m.format||"",t:Date.now(),public:true,sharedTo};
   const r=await push(ref(db,"posts"),data),id=r.key;
   await Promise.all(friends.map(uid=>sendMomentNotice(uid,id)));
-  toast(friends.length?`Shared with ${friends.length} chat-list friends`:"Posted. Add friends to share it with them.");
+  toast(`Shared with ${friends.length} ${friends.length===1?"chat":"chats"}`);
 }
+/* picker: tick the chats that get this Moment */
+const spHTML=()=>{const ppl=friendIds();if(!ppl.length)return '<div class="hint" style="padding:16px">No chats yet</div>';
+  return ppl.map(u=>`<div class="item${S.sp.sel[u]?" sel":""}" data-act="sptoggle" data-u="${u}">${av(u,"sm")}<b class="grow ell">${esc(nm(u))}</b><span class="chk">${S.sp.sel[u]?"✓":""}</span></div>`).join("")};
+const openSp=(m,file)=>{S.sp={m,file,sel:{}};$("#spl").innerHTML=spHTML();$("#sp").classList.add("show")};
 const A={
   mode:e=>{S.mode=e.dataset.m;draw()},
   feedtab:e=>{S.feedTab=e.dataset.tab;const f=$("#feed");if(f)f.dataset.sig="";draw()},
   openSharedMoment:e=>{const m=allMoments().find(x=>x.id===e.dataset.id);if(m)openThread(m.id);else toast("This Moment is no longer available")},
   nav:e=>{S.page=e.dataset.p;if(S.page==="feed")syncMoms();draw()},
   open:e=>{if(lpHit){lpHit=false;return}openChat(e.dataset.uid)},  /* a long press must not also open the chat */
-  back:()=>{offMsgs();S.chat=null;setPresence(null);S.reply=null;draw()},
+  back:()=>{offMsgs();S.chat=null;setPresence(null);S.reply=null;S.edit=null;draw()},
   attach:()=>$("#file").click(), pickimg:()=>$("#pfile").click(), avatar:()=>$("#afile").click(),
   gifOpen:openGifStore,
   gifClose:closeGifStore,
   gifSend:e=>{const item=S.gifItems?.[+e.dataset.index];if(item)sendGif(item)},
   logout:async()=>{S.editProf=false;await unregPush();signOut(auth)},
-  send:()=>{const i=$("#txt"),t=i.value.trim();if(t){i.value="";send({text:t})}},
+  send:()=>{const i=$("#txt"),t=i.value.trim();if(!t)return;
+    if(S.edit){const id=S.edit,o=S.chat,cid=cidOf(S.me.uid,o);S.edit=null;i.value="";rbar();
+      update(ref(db,`chats/${cid}/msgs/${id}`),{text:t,edited:Date.now()}).then(()=>refreshLast(cid,o)).catch(e=>toast(e.message));return}
+    i.value="";send({text:t})},
   mic:()=>{console.log("MIC BUTTON CLICKED");mic()},
   audioToggle:e=>{const p=e.closest(".ap"),a=p?.querySelector("audio");if(!a)return;if(a.paused){a.play().catch(()=>toast("Can't play this audio"));}else a.pause();},
   audioSpeed:e=>{const p=e.closest(".ap"),a=p?.querySelector("audio"),b=e;if(!a)return;const rates=[1,1.25,1.5,1.75,2,0.75];const n=rates.indexOf(a.playbackRate);a.playbackRate=rates[(n+1)%rates.length];b.textContent=a.playbackRate+"×";},
@@ -1201,13 +1256,15 @@ const A={
   bonlyx:()=>{if(!audOk())return;const u=S.aud,o={...(S.set.only||{})};delete o[u];S.set.only=o;remove(ref(db,`settings/${S.me.uid}/only/${u}`));remove(ref(db,`bubblesTo/${u}/${S.me.uid}`));keep(draw)},
   bsreset:()=>{update(ref(db,"settings/"+S.me.uid),{mine:null,theirs:null,r:null});delete S.set.mine;delete S.set.theirs;delete S.set.r;pub();draw()},
   like:e=>{const m=allMoments().find(x=>x.id===e.dataset.id);if(!m)return;const likes=likesFor(m);update(ref(db,mpath(m)+"/likes"),{[S.me.uid]:likes[S.me.uid]?null:true})},
-  post:async()=>{
-    const text=$("#ptxt").value.trim();if(!text&&!S.pf)return;
-    try{toast("Sharing publicly…");const img=S.pf?(await upload(S.pf)).url:"";await publishMoment({text,url:img});S.pf=null;draw()}catch(e){toast(e.message)}
-  },
-  shareMoment:async e=>{
-    const m=allMoments().find(x=>x.id===e.dataset.id);if(!m||m.uid!==S.me.uid||!m.cid)return;
-    try{await publishMoment(m)}catch(err){toast(err.message||"Could not share Moment")}
+  post:()=>{const text=$("#ptxt").value.trim();if(!text&&!S.pf)return;openSp({text},S.pf)},
+  shareMoment:e=>{const m=allMoments().find(x=>x.id===e.dataset.id);if(!m||m.uid!==S.me.uid||!m.cid)return;openSp(m)},
+  sptoggle:e=>{const u=e.dataset.u;S.sp.sel[u]=!S.sp.sel[u];$("#spl").innerHTML=spHTML()},
+  spclose:()=>{S.sp=null;$("#sp").classList.remove("show")},
+  spgo:async()=>{
+    const to=Object.keys(S.sp?.sel||{}).filter(u=>S.sp.sel[u]);
+    if(!to.length)return toast("Pick at least one chat");
+    const {m,file}=S.sp;A.spclose();
+    try{toast("Sharing…");const url=file?(await upload(file)).url:(m.url||"");await publishMoment({...m,url},to);if(file){S.pf=null;draw()}}catch(e){toast(e.message)}
   },
   auth:async()=>{
     const em=$("#em").value.trim(),pw=$("#pw").value,name=$("#nm")?.value.trim();
@@ -1219,6 +1276,8 @@ const A={
   /* replies + menu */
   reply:()=>{const m=msgOf(S.menu);hideMenu();if(m)startReply(m)},
   noreply:()=>{S.reply=null;rbar()},
+  edit:()=>{const m=msgOf(S.menu);hideMenu();if(!m||m.from!==S.me.uid||!m.text||m.url)return;S.edit=m.id;S.reply=null;rbar();const i=$("#txt");i.value=m.text;i.focus()},
+  noedit:()=>{S.edit=null;const i=$("#txt");if(i)i.value="";rbar()},
   copy:()=>{const m=msgOf(S.menu);hideMenu();navigator.clipboard?.writeText(m?.text||m?.url||"");toast("Copied")},
   del:()=>{hideMenu();$("#dh").textContent="Delete for both?";$("#dp").textContent="This can't be undone.";$("#dm").classList.add("show")},
   pdel:e=>{
@@ -1246,9 +1305,9 @@ const A={
     if(S.dchat){const u=S.dchat;S.dchat=null;return delChat(u)}
     if(S.pdel){  /* moment + its discussion + likes; the chat message is NOT touched */
       const id=S.pdel,m=allMoments().find(x=>x.id===id);S.pdel=null;
-      if(m)update(ref(db),{[mpath(m)]:null,["likes/"+id]:null});
+      if(m)delMoment(m);
     }
-    else remove(ref(db,`chats/${cidOf(S.me.uid,S.chat)}/msgs/${S.menu}`));
+    else delMsg(S.menu);
   },
   closemenu:hideMenu,
   /* one tap = play/pause, double tap = full screen (double tap again = back) */
@@ -1319,6 +1378,7 @@ function goBack(){  /* true = handled something, false = already home */
   if(showing("#cm"))return true;  /* during a call: ignore */
   if(showing("#sm")){$("#sm").classList.remove("show");return true}
   if(showing("#dm")){A.dno();return true}
+  if(showing("#sp")){A.spclose();return true}
   if(showing("#pm")){A.pclose();return true}
   if(showing("#menu")){hideMenu();return true}
   if(showing("#viewer")){A.closeview();return true}  /* full-screen file -> the chat / Moments it came from */
