@@ -189,6 +189,14 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 .linklike{border:0;background:none;color:inherit;padding:0;font:inherit;text-align:left;cursor:pointer}.linklike:hover{text-decoration:underline}
 .chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
 .item.sel .chk{background:var(--acc);border-color:var(--acc)}
+.profile-head{display:flex;align-items:center;gap:16px;padding:22px 4px 14px;min-width:0}
+.profile-avatar{flex:0 0 76px;width:76px;height:76px;padding:0;border:0;background:transparent;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.profile-avatar .av{width:76px;height:76px;border-radius:50%;overflow:hidden}
+.profile-avatar .av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.profile-identity{flex:1;min-width:0}
+.profile-identity h2{font-size:21px;line-height:1.15;margin:0 0 6px;text-align:left;overflow-wrap:anywhere}
+.profile-bio{font-size:13px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
+.profile-email{margin-top:5px;overflow-wrap:anywhere}
 .react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:5px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 8px 22px #0008;width:min(224px,calc(100vw - 20px));max-width:calc(100vw - 20px);overflow:hidden;contain:layout paint}
 .react-pop.show{display:flex}
 .react-profile{display:flex;align-items:center;gap:7px;min-width:0;padding:0 0 5px}
@@ -766,7 +774,7 @@ const emojiSettings=()=>{
 };
 const profCard=()=>S.editProf
   ?`<div class="card" style="text-align:left"><label class="small mut" style="display:block;margin-bottom:6px">Username</label><input id="unm" maxlength="24" value="${esc(nm(S.me.uid))}"><label class="small mut" style="display:block;margin:12px 0 6px">Bio</label><textarea id="ubio" rows="3" maxlength="160" placeholder="Tell people about you">${esc(S.users[S.me.uid]?.bio||"")}</textarea><div class="row" style="margin-top:12px"><button class="btn sm" data-act="saveprof">Save</button><button class="btn soft sm" data-act="cancelprof">Cancel</button></div></div>`
-  :`<div class="card" style="text-align:left"><div class="small mut">Username</div><div style="margin-top:4px">${esc(nm(S.me.uid))}</div><div class="small mut" style="margin-top:12px">Bio</div><div style="margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere">${S.users[S.me.uid]?.bio?esc(S.users[S.me.uid].bio):'<span class="mut">No bio yet</span>'}</div><button class="btn sm" style="margin-top:12px" data-act="editprof">Edit profile</button></div>`;
+  :`<div style="text-align:right;margin:10px 0 16px"><button class="btn soft sm" data-act="editprof">Edit profile</button></div>`;
 function draw(){
   if(!S.me){
     const up=S.mode==="up";
@@ -785,7 +793,16 @@ function draw(){
   const pages={
     chats:`<div class="pad"><input id="q" placeholder="Search people…" value="${esc(S.q)}"><div id="list"></div></div>`,
     feed:`<div class="pad"><div class="seg" style="margin-bottom:12px"><button class="${S.feedTab==="shared"?"on":""}" data-act="feedtab" data-tab="shared">Shared</button><button class="${S.feedTab==="mine"?"on":""}" data-act="feedtab" data-tab="mine">Mine</button><button class="${S.feedTab==="friends"?"on":""}" data-act="feedtab" data-tab="friends">Friends</button></div><div class="card"><textarea id="ptxt" rows="2" placeholder="Write a Moment…"></textarea><div class="mut small" style="margin:6px 0">You pick exactly who gets it.</div><div class="row" style="margin-top:10px"><button class="btn soft sm" data-act="pickimg">${ic("clip")} Photo</button><span class="mut small grow ell" id="pname"></span><button class="btn sm" data-act="post">Share…</button></div></div><div id="feed"></div></div><input type="file" id="pfile" accept="image/*" hidden>`,
-    me:`<div class="pad center"><div data-act="avatar" style="display:inline-block;margin-top:20px">${av(S.me.uid,"big")}</div><h2>${esc(nm(S.me.uid))}</h2><div class="mut small">${esc(S.me.email)}</div><p class="mut small">Tap the photo to change it</p>
+    me:`<div class="pad" style="text-align:left">
+    <section class="profile-head">
+      <button class="profile-avatar" data-act="avatar" aria-label="Change profile photo">${av(S.me.uid,"big")}</button>
+      <div class="profile-identity">
+        <h2>${esc(nm(S.me.uid))}</h2>
+        <div class="profile-bio">${S.users[S.me.uid]?.bio?esc(S.users[S.me.uid].bio):'<span class="mut">Add a bio to introduce yourself</span>'}</div>
+        <div class="mut small profile-email">${esc(S.me.email)}</div>
+      </div>
+    </section>
+    <div class="mut small" style="margin:7px 0 0 4px">Tap your photo to change it</div>
     ${profCard()}
     ${emojiSettings()}
     <button class="btn soft" data-act="logout">Log out</button>${bubSettings()}</div><input type="file" id="afile" accept="image/*" hidden>`
