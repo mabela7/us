@@ -1201,8 +1201,9 @@ function openReactionPicker(b){
     ${m.url?`<button type="button" data-act="dl">⬇ Download</button>`:""}
     ${m.from===S.me.uid?`<button type="button" class="del" data-act="del">⌫ Delete</button>`:""}
   </div>`;
+  p.classList.add("show");
   const r=b.getBoundingClientRect();p.style.top=Math.max(8,Math.min(r.top-12,innerHeight-p.offsetHeight-8))+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+"px";
-  p.classList.add("show");navigator.vibrate?.(20);
+  navigator.vibrate?.(20);
 }
 async function saveReaction(emoji){
   const id=S.reactTarget||S.menu,m=msgOf(id);if(!m||!S.chat||!emoji)return;
