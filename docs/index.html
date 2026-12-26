@@ -769,7 +769,7 @@ function fill(){
   if($("#bprev"))bubPrev();
   if($("#bgal"))$("#bgal").innerHTML=galHTML();
   const m=$("#msgs");
-  if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+S.msgs.reduce((a,x)=>a+(x.edited||0)+JSON.stringify(x.reactions||{}).length,0)+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
+  if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+JSON.stringify(S.msgs.map(x=>[x.edited||0,x.reactions||{}]))+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
   applyBg();
   if($("#list"))$("#list").innerHTML=listHTML();
   if($("#feed")){
