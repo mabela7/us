@@ -189,23 +189,23 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 .linklike{border:0;background:none;color:inherit;padding:0;font:inherit;text-align:left;cursor:pointer}.linklike:hover{text-decoration:underline}
 .chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
 .item.sel .chk{background:var(--acc);border-color:var(--acc)}
-.react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:9px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0008;width:min(304px,calc(100vw - 20px));max-width:calc(100vw - 20px);overflow:hidden;contain:layout paint}
+.react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:5px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 8px 22px #0008;width:min(224px,calc(100vw - 20px));max-width:calc(100vw - 20px);overflow:hidden;contain:layout paint}
 .react-pop.show{display:flex}
-.react-profile{display:flex;align-items:center;gap:10px;min-width:0;padding:1px 1px 8px}
-.react-profile .av{width:38px;height:38px;min-width:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.react-profile{display:flex;align-items:center;gap:7px;min-width:0;padding:0 0 5px}
+.react-profile .av{width:30px;height:30px;min-width:30px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
 .react-profile .av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
-.react-profile-info{min-width:0;flex:1;line-height:1.25}
-.react-profile-name{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.react-profile-bio{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
-.react-strip{display:flex;gap:5px;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:none;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 5px;user-select:none;-webkit-user-select:none}
+.react-profile-info{min-width:0;flex:1;line-height:1.2}
+.react-profile-name{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.react-profile-bio{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.react-strip{display:flex;gap:3px;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:none;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 3px;user-select:none;-webkit-user-select:none}
 .react-strip::-webkit-scrollbar{display:none}
-.react-strip button{flex:0 0 48px;width:48px;height:48px;border-radius:12px;font-size:30px;display:grid;place-items:center;background:transparent;touch-action:pan-x}
+.react-strip button{flex:0 0 34px;width:34px;height:34px;border-radius:8px;font-size:21px;display:grid;place-items:center;background:transparent;touch-action:pan-x;padding:0}
 .react-strip button:active{background:#ffffff18}
-.react-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-top:1px solid var(--line);padding-top:7px}
-.react-actions button{min-width:0;min-height:42px;text-align:center;padding:8px 3px;border-radius:9px;background:transparent;font-size:12px;white-space:nowrap}
+.react-actions{display:flex;flex-direction:column;gap:1px;border-top:1px solid var(--line);padding-top:4px}
+.react-actions button{display:block;width:100%;min-width:0;min-height:31px;text-align:left;padding:6px 8px;border-radius:7px;background:transparent;font-size:12px;white-space:nowrap}
 .react-actions button:active{background:#ffffff18}.react-actions .del{color:var(--bad)}
 .react-actions button[hidden]{display:none}
-@media(max-width:360px){.react-pop{width:calc(100vw - 16px);padding:10px}.react-strip button{flex-basis:46px;width:46px;height:46px;font-size:29px}.react-actions button{font-size:11px}}
+@media(max-width:360px){.react-pop{width:min(216px,calc(100vw - 16px));padding:7px}.react-strip button{flex-basis:32px;width:32px;height:32px;font-size:20px}.react-actions button{font-size:12px}}
 .settings-fold{display:block;text-align:left;margin-top:18px;overflow:visible;border-bottom:1px solid var(--line);padding-bottom:12px}
 .settings-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;background:transparent;font-weight:650}
 .settings-fold>summary::-webkit-details-marker{display:none}
