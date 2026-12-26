@@ -189,28 +189,33 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 .linklike{border:0;background:none;color:inherit;padding:0;font:inherit;text-align:left;cursor:pointer}.linklike:hover{text-decoration:underline}
 .chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
 .item.sel .chk{background:var(--acc);border-color:var(--acc)}
-.react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:9px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:17px;box-shadow:0 10px 35px #0009;width:min(320px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
-.react-pop.show{display:flex}.react-strip{display:flex;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:1px 0 5px}
-.react-strip button{flex:0 0 38px;width:38px;height:38px;border-radius:12px;font-size:23px;display:grid;place-items:center;background:var(--card2)}
-.react-strip button:active{background:#ffffff25}
-.react-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border-top:1px solid var(--line);padding-top:8px}
-.react-actions button{min-width:0;text-align:left;padding:9px 10px;border-radius:10px;background:var(--card2);font-size:13px}
-.react-actions button:active{background:#ffffff20}.react-actions .del{color:var(--bad)}
-.settings-fold{display:block;text-align:left;margin-top:14px;overflow:hidden}
-.settings-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card);font-weight:650}
+.react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:10px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 35px #0009;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
+.react-pop.show{display:flex}.react-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.react-strip button{height:48px;border-radius:8px;font-size:30px;display:grid;place-items:center;background:transparent}
+.react-strip button:active{background:#ffffff18}
+.react-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border-top:1px solid var(--line);padding-top:8px}
+.react-actions button{min-width:0;text-align:left;padding:10px 8px;border-radius:7px;background:transparent;font-size:14px}
+.react-actions button:active{background:#ffffff18}.react-actions .del{color:var(--bad)}
+.settings-fold{display:block;text-align:left;margin-top:18px;overflow:visible;border-bottom:1px solid var(--line);padding-bottom:12px}
+.settings-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;background:transparent;font-weight:650}
 .settings-fold>summary::-webkit-details-marker{display:none}
 .settings-fold>summary:after{content:"＋";color:var(--mut);font-size:18px}
 .settings-fold[open]>summary:after{content:"−"}
 .settings-fold>summary small{display:block;color:var(--mut);font-weight:400;font-size:12px}
-.settings-fold[open]>summary{border-radius:16px 16px 0 0}
-.settings-fold-body{padding:12px;border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;background:var(--card)}
+.settings-fold-body{padding:10px 0;background:transparent}
 .reactions{display:flex;flex-wrap:wrap;gap:5px;margin:5px 2px 0;max-width:min(86vw,340px)}
 .reaction{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:13px}
-.reaction.mine{border-color:var(--acc);background:#7289da24}
-.fav-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:12px}
-.fav-grid button{height:42px;border-radius:12px;background:var(--card2);font-size:23px;border:1px solid var(--line)}
-.fav-grid button.on{border-color:var(--acc);background:#7289da30}
-.fav-grid button:disabled{opacity:.3}
+.reaction.mine{border-color:var(--acc)}
+.fav-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.fav-slots button{min-height:58px;border-bottom:1px solid var(--line);font-size:29px;background:transparent}
+.fav-slots button.active{border-bottom:2px solid var(--txt)}
+.fav-slots small{display:block;font-size:10px;color:var(--mut)}
+.fav-choices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:10px}
+.fav-choices button{height:44px;font-size:26px;background:transparent;border-radius:6px}
+.fav-choices button:active{background:#ffffff18}
+.profile-gallery{margin-top:22px;text-align:left}
+.profile-gallery h3{font-size:15px;margin:0 0 8px}
+
 </style>
 </head>
 <body>
@@ -631,12 +636,13 @@ const bubSettings=()=>{
     ${sl(g,"pl","Space before text",0,40,s.pl??13)}${sl(g,"pr","Space after text",0,40,s.pr??13)}
     <div class="row" style="margin-top:10px"><button class="btn soft sm" data-act="bpng" data-g="${g}">${s.img?"Change PNG":"Add PNG"}</button>${s.img?`<button class="btn soft sm" data-act="bpngx" data-g="${g}">Remove PNG</button>`:""}</div>
     ${s.img?sl(g,"is","PNG size",10,140,s.is??40)+sl(g,"ir","PNG rotation",-180,180,s.ir??0)+'<div class="small mut" style="margin-top:6px">Drag the PNG in the preview to place it anywhere</div>':""}`;
-  return `<details class="settings-fold"><summary><span>Chat bubble maker<small>Customize message bubbles and save styles</small></span></summary><div class="settings-fold-body"><div class="card" style="text-align:left;margin-top:0"><h3 style="margin:0 0 12px">Preview</h3><div id="bprev" class="pv"></div>
+  return `<details class="settings-fold"><summary><span>Chat bubble maker<small>Customize message bubbles and save styles</small></span></summary><div class="settings-fold-body">
+  <h3 style="margin:0 0 12px">Preview</h3><div id="bprev" class="pv"></div>
   <label class="pk" style="display:block;margin-top:16px">Who sees this bubble<select id="baud"><option value="all">Everyone</option>${ppl.map(u=>`<option value="${u}"${ao&&S.aud===u?" selected":""}>Only ${esc(nm(u))}${st.only?.[u]?" ✓":""}</option>`).join("")}</select></label>
   ${grp("mine","My messages",getG("mine"))}
   <label class="pk" style="display:block;margin-top:16px">Roundness<input type="range" min="4" max="26" value="${r}" data-bs="${ao?"mine.r":"r"}"></label>
-  ${ao?`<div class="row" style="margin-top:12px;flex-wrap:wrap">${S.bto[S.aud]||S.bub[S.aud]?'<button class="btn soft sm" data-act="guseth">Use their bubble</button>':""}<button class="btn soft sm" data-act="bonlyx">Remove this bubble</button></div>`:'<button class="btn soft sm" style="margin-top:12px" data-act="bsreset">Reset all</button>'}<input type="file" id="bpngf" accept="image/png" hidden></div>
-  <div class="card" style="text-align:left"><h3 style="margin:0 0 12px">Gallery</h3><button class="btn sm" data-act="gsave">Save to gallery</button><div id="bgal" style="margin-top:8px"></div></div></div></details>`;
+  ${ao?`<div class="row" style="margin-top:12px;flex-wrap:wrap">${S.bto[S.aud]||S.bub[S.aud]?'<button class="btn soft sm" data-act="guseth">Use their bubble</button>':""}<button class="btn soft sm" data-act="bonlyx">Remove this bubble</button></div>`:'<button class="btn soft sm" style="margin-top:12px" data-act="bsreset">Reset all</button>'}<input type="file" id="bpngf" accept="image/png" hidden></div></details>
+  <section class="profile-gallery"><h3>Bubble gallery</h3><button class="btn sm" data-act="gsave">Save to gallery</button><div id="bgal" style="margin-top:8px">${galHTML()}</div></section>`;
 };
 const galHTML=()=>{
   const g=Object.entries((S.set||{}).gallery||{}).sort((a,b)=>(b[1].t||0)-(a[1].t||0));
@@ -740,8 +746,13 @@ const momentHTML=(m,inThread)=>{
 const REACTION_CHOICES=["❤️","😂","😍","👍","🔥","🥰","😭","😮","👏","🙏","💯","🎉","😎","🤔","😢","🤣","😘","🤩","🙌","💀","✨","💔","😡","👀"];
 const DEFAULT_REACTIONS=["❤️","😂","😍","👍","🔥","🥰","😭","😮","👏","🙏"];
 const emojiSettings=()=>{
-  const selected=S.set.favoriteEmojis||DEFAULT_REACTIONS;
-  return `<details class="settings-fold"><summary><span>Favourite emojis<small>${selected.length} of 10 selected</small></span></summary><div class="settings-fold-body"><div class="mut small">Choose up to 10 emojis for quick reactions.</div><div class="fav-grid">${REACTION_CHOICES.map(e=>`<button type="button" class="${selected.includes(e)?"on":""}" data-act="favEmoji" data-emoji="${e}" ${!selected.includes(e)&&selected.length>=10?"disabled":""} aria-label="Toggle ${e}">${e}</button>`).join("")}</div></div></details>`;
+  const selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[];
+  const slot=S.favSlot??selected.length;
+  return `<details class="settings-fold" open><summary><span>Favourite emojis<small>${selected.length} of 10 selected · tap a slot to change it</small></span></summary><div class="settings-fold-body" id="favSettings">
+    <div class="fav-slots">${Array.from({length:10},(_,i)=>`<button type="button" class="${slot===i?"active":""}" data-act="favSlot" data-slot="${i}">${selected[i]||"＋"}<small>${i+1}</small></button>`).join("")}</div>
+    <div class="mut small">Choose a slot, then choose the emoji for it. Empty slots can be filled until you have 10.</div>
+    <div class="fav-choices">${REACTION_CHOICES.map(e=>`<button type="button" data-act="favChoose" data-emoji="${e}" aria-label="Set slot ${slot+1} to ${e}">${e}</button>`).join("")}</div>
+  </div></details>`;
 };
 const profCard=()=>S.editProf
   ?`<div class="card" style="text-align:left"><label class="small mut" style="display:block;margin-bottom:6px">Username</label><input id="unm" maxlength="24" value="${esc(nm(S.me.uid))}"><label class="small mut" style="display:block;margin:12px 0 6px">Bio</label><textarea id="ubio" rows="3" maxlength="160" placeholder="Tell people about you">${esc(S.users[S.me.uid]?.bio||"")}</textarea><div class="row" style="margin-top:12px"><button class="btn sm" data-act="saveprof">Save</button><button class="btn soft sm" data-act="cancelprof">Cancel</button></div></div>`
@@ -780,6 +791,7 @@ function fill(){
   const b=$("#bdg");if(b){const n=Object.entries(S.chats).filter(([c,v])=>isUnread(c,v)).length;b.hidden=!n;b.textContent=n}
   if($("#bprev"))bubPrev();
   if($("#bgal"))$("#bgal").innerHTML=galHTML();
+  if($("#favSettings")&&!$("#favSettings").contains(document.activeElement)){const box=$("#favSettings"),selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[],slot=S.favSlot??selected.length;box.querySelector(".fav-slots").innerHTML=Array.from({length:10},(_,i)=>`<button type="button" class="${slot===i?"active":""}" data-act="favSlot" data-slot="${i}">${selected[i]||"＋"}<small>${i+1}</small></button>`).join("");const small=box.closest(".settings-fold")?.querySelector("summary small");if(small)small.textContent=selected.length+" of 10 selected · tap a slot to change it";}
   const m=$("#msgs");
   if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+JSON.stringify(S.msgs.map(x=>[x.edited||0,x.reactions||{}]))+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
   applyBg();
@@ -1193,8 +1205,8 @@ function closeReactionPicker(){const p=$("#reactPop");p.classList.remove("show")
 function openReactionPicker(b){
   const row=b.closest(".mr"),id=row?.dataset.id,m=msgOf(id);if(!m||!S.chat)return;
   hideMenu();S.reactTarget=id;S.menu=id;
-  const choices=S.set.favoriteEmojis?.length?S.set.favoriteEmojis:DEFAULT_REACTIONS,p=$("#reactPop");
-  p.innerHTML=`<div class="react-strip">${choices.map(e=>`<button type="button" data-act="reactEmoji" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")}</div><div class="react-actions">
+  const choices=(S.set.favoriteEmojis||[]).filter(Boolean),shown=choices.length?choices:DEFAULT_REACTIONS,p=$("#reactPop");
+  p.innerHTML=`<div class="react-strip">${shown.map(e=>`<button type="button" data-act="reactEmoji" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")}</div><div class="react-actions">
     <button type="button" data-act="reply">↩ Reply</button>
     ${m.text||m.url?`<button type="button" data-act="copy">📋 Copy</button>`:""}
     ${m.from===S.me.uid&&m.text&&!m.url&&!m.call&&!m.bub&&!m.momentId?`<button type="button" data-act="edit">✏ Edit</button>`:""}
@@ -1202,7 +1214,10 @@ function openReactionPicker(b){
     ${m.from===S.me.uid?`<button type="button" class="del" data-act="del">⌫ Delete</button>`:""}
   </div>`;
   p.classList.add("show");
-  const r=b.getBoundingClientRect();p.style.top=Math.max(8,Math.min(r.top-12,innerHeight-p.offsetHeight-8))+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+"px";
+  const r=b.getBoundingClientRect(),pr=p.getBoundingClientRect();
+  const top=Math.max(8,Math.min(r.top-pr.height-12,innerHeight-pr.height-8));
+  const left=Math.max(8,Math.min(r.left,innerWidth-pr.width-8));
+  p.style.top=top+"px";p.style.left=left+"px";
   navigator.vibrate?.(20);
 }
 async function saveReaction(emoji){
@@ -1333,10 +1348,15 @@ const A={
     }catch(e){$("#err").textContent=String(e.code||e.message).replace("auth/","").replace(/-/g," ")}
   },
   /* replies + menu */
-  favEmoji:e=>{
-    const emoji=e.dataset.emoji,old=S.set.favoriteEmojis||DEFAULT_REACTIONS.slice(),next=old.includes(emoji)?old.filter(x=>x!==emoji):[...old,emoji];
-    if(next.length>10)return toast("Choose up to 10 emojis");
-    update(ref(db,"settings/"+S.me.uid),{favoriteEmojis:next});
+  favSlot:e=>{S.favSlot=Number(e.dataset.slot);const box=$("#favSettings");if(box){const selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[];box.querySelectorAll(".fav-slots button").forEach((b,i)=>{b.classList.toggle("active",i===S.favSlot)});box.querySelectorAll(".fav-choices button").forEach(b=>b.setAttribute("aria-label","Set slot "+(S.favSlot+1)+" to "+b.dataset.emoji));}},
+  favChoose:e=>{
+    const emoji=e.dataset.emoji,slot=S.favSlot??((S.set.favoriteEmojis||[]).length),next=[...(Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[])];
+    if(slot>9)return toast("Select one of the 10 slots");
+    const duplicate=next.indexOf(emoji);if(duplicate>=0&&duplicate!==slot)next[duplicate]=null;
+    next[slot]=emoji;const compact=next.filter(Boolean);
+    S.set={...S.set,favoriteEmojis:compact};update(ref(db,"settings/"+S.me.uid),{favoriteEmojis:compact});
+    S.favSlot=Math.min(compact.length,9);const area=$("#favSettings");if(area){const slots=area.querySelector(".fav-slots");slots.innerHTML=Array.from({length:10},(_,i)=>`<button type="button" class="${S.favSlot===i?"active":""}" data-act="favSlot" data-slot="${i}">${compact[i]||"＋"}<small>${i+1}</small></button>`).join("");area.querySelectorAll(".fav-choices button").forEach(b=>b.setAttribute("aria-label","Set slot "+(S.favSlot+1)+" to "+b.dataset.emoji));}
+    const small=document.querySelector(".settings-fold small");if(small)small.textContent=compact.length+" of 10 selected · tap a slot to change it";
   },
   reactEmoji:e=>saveReaction(e.dataset.emoji),
   reactExisting:e=>{S.reactTarget=e.dataset.id;saveReaction(e.dataset.emoji)},
