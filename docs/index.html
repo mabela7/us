@@ -189,6 +189,16 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 .linklike{border:0;background:none;color:inherit;padding:0;font:inherit;text-align:left;cursor:pointer}.linklike:hover{text-decoration:underline}
 .chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
 .item.sel .chk{background:var(--acc);border-color:var(--acc)}
+.react-pop{position:fixed;z-index:190;display:none;align-items:center;gap:3px;padding:7px;background:#251d30;border:1px solid #ffffff25;border-radius:24px;box-shadow:0 10px 35px #0009;max-width:calc(100vw - 20px)}
+.react-pop.show{display:flex}.react-pop button{width:34px;height:36px;border-radius:18px;font-size:23px;display:grid;place-items:center}
+.react-pop button:active,.react-pop button.on{background:#ffffff25}.react-pop .react-more{font-size:12px;width:auto;padding:0 10px;color:var(--mut);white-space:nowrap}
+.reactions{display:flex;flex-wrap:wrap;gap:5px;margin:5px 2px 0;max-width:min(86vw,340px)}
+.reaction{display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:13px}
+.reaction.mine{border-color:var(--acc);background:#7289da24}
+.fav-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin-top:12px}
+.fav-grid button{height:42px;border-radius:12px;background:var(--card2);font-size:23px;border:1px solid var(--line)}
+.fav-grid button.on{border-color:var(--acc);background:#7289da30}
+.fav-grid button:disabled{opacity:.3}
 </style>
 </head>
 <body>
@@ -217,6 +227,7 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 <!-- long-press menu -->
 <div class="ov" id="ov" data-act="closemenu"></div>
 <div class="menu" id="menu"><button data-act="reply">↩ Reply</button><button data-act="edit" id="med">✏ Edit</button><button data-act="copy">📋 Copy</button><button data-act="dl" id="mdl">⬇ Download</button><button class="del" data-act="del" id="mdel">⌫ Delete</button></div>
+<div class="react-pop" id="reactPop" role="group" aria-label="Message reactions"></div>
 <!-- delete box -->
 <div class="modal" id="dm"><div class="box"><h2 id="dh">Delete for both?</h2><p id="dp">This can't be undone.</p><div class="btns"><button class="no" data-act="dno">No</button><button class="red" data-act="dyes">Yes</button></div></div></div>
 <!-- call box -->
@@ -403,7 +414,7 @@ async function download(m){
 }
 
 /* ===== STATE: S.chat = uid of open chat, S.page = chats | feed | me, S.reply = message being replied to ===== */
-const S={me:null,mode:"in",page:"chats",chat:null,q:"",users:{},chats:{},reads:{},posts:[],likes:{},msgs:[],pf:null,reply:null,menu:null,inc:null,mom:{},th:null,cr:null,pdel:null,set:{},bub:{},bto:{},aud:"all",feedTab:"shared",edit:null,sp:null};
+const S={me:null,mode:"in",page:"chats",chat:null,q:"",users:{},chats:{},reads:{},posts:[],likes:{},msgs:[],pf:null,reply:null,menu:null,inc:null,mom:{},th:null,cr:null,pdel:null,set:{},bub:{},bto:{},aud:"all",feedTab:"shared",edit:null,sp:null,reactTarget:null};
 const isUnread=(c,v)=>v.by!==S.me.uid&&v.t>(S.reads[c]||0);
 const msgOf=id=>S.msgs.find(m=>m.id===id)||allMoments().find(m=>m.id===id);
 
@@ -666,8 +677,15 @@ const audioPlayerHTML=(m,u)=>`<div class="ap" data-audio-player>
     <button class="ap-speed" type="button" data-act="audioSpeed">1×</button>
   </div>
 </div>`;
+const emojiKey=e=>"u"+Array.from(e).map(ch=>ch.codePointAt(0).toString(16)).join("_");
+const emojiFromKey=k=>{try{return k.startsWith("u")?k.slice(1).split("_").map(x=>String.fromCodePoint(parseInt(x,16))).join(""):""}catch{return ""}};
+const reactionHTML=m=>{
+  const parts=Object.entries(m.reactions||{}).map(([key,users])=>({emoji:emojiFromKey(key),users:Object.keys(users||{}).filter(u=>users[u])})).filter(x=>x.emoji&&x.users.length);
+  if(!parts.length)return "";
+  return `<div class="reactions">${parts.map(x=>`<button class="reaction ${x.users.includes(S.me.uid)?"mine":""}" data-act="reactExisting" data-id="${esc(m.id)}" data-emoji="${esc(x.emoji)}" title="${x.users.map(nm).map(esc).join(", ")}">${x.emoji} <span>${x.users.length}</span></button>`).join("")}</div>`;
+};
 const msgHTML=m=>{
-  if(m.momentId){const own=m.from===S.me.uid;return `<div class="mr ${own?"me":""}" data-id="${m.id}"><div class="b ${own?"me":""}"><div>${esc(m.text||"A Moment was shared with you")}</div><button class="btn soft sm" style="margin-top:8px" data-act="openSharedMoment" data-id="${esc(m.momentId)}">${ic("heart")} Open Moment</button></div><div class="mt">${fmtT(m.t)}</div></div>`}
+  if(m.momentId){const own=m.from===S.me.uid;return `<div class="mr ${own?"me":""}" data-id="${m.id}"><div class="b ${own?"me":""}"><div>${esc(m.text||"A Moment was shared with you")}</div><button class="btn soft sm" style="margin-top:8px" data-act="openSharedMoment" data-id="${esc(m.momentId)}">${ic("heart")} Open Moment</button></div><div class="mt">${fmtT(m.t)}</div>${reactionHTML(m)}</div>`}
   if(m.call)return callHTML(m);
   if(m.bub)return offerHTML(m);
   const k=kindOf(m),u=esc(m.url||""),me=m.from===S.me.uid,md=m.url&&!m.text&&!m.reply?" media":"";let b="";
@@ -678,7 +696,7 @@ const msgHTML=m=>{
   else if(k==="audio")b+=audioPlayerHTML(m,u);
   else if(k!=="msg")b+=`<div class="fc" data-act="view" data-id="${m.id}">${ic("file")}<span class="ell">${esc(fileExt(m))}</span></div>`;
   if(k==="image"||k==="video")b+=`<div style="font-size:11px;opacity:.7;margin-top:4px">${esc(fileExt(m))}</div>`;
-  return `<div class="mr ${me?"me":""}" data-id="${m.id}"><div class="b ${me?"me":""}${md}"${md?"":` style="${bubStyle(m.from)}"`}>${b}${esc(m.text||"")}${md?"":stkHTML(bubOf(m.from)[0])}</div><div class="mt">${fmtT(m.t)}${m.edited?" · edited":""}</div></div>`;
+  return `<div class="mr ${me?"me":""}" data-id="${m.id}"><div class="b ${me?"me":""}${md}"${md?"":` style="${bubStyle(m.from)}"`}>${b}${esc(m.text||"")}${md?"":stkHTML(bubOf(m.from)[0])}</div><div class="mt">${fmtT(m.t)}${m.edited?" · edited":""}</div>${reactionHTML(m)}</div>`;
 };
 const rowHTML=(uid,sub,t,pip,cid)=>`<div class="item" data-act="open" data-uid="${uid}"${cid?` data-cid="${esc(cid)}"`:""}>${av(uid)}<div class="grow"><b class="ell">${esc(nm(uid))}</b><div class="mut small ell">${esc(sub)}</div></div>${t?`<span class="mut small">${when(t)}</span>`:""}${pip?'<i class="pip"></i>':""}</div>`;
 const listHTML=()=>{
@@ -707,6 +725,12 @@ const momentHTML=(m,inThread)=>{
   const where=m.cid?`Shared privately with <button class="linklike" data-act="thread" data-id="${m.id}">${esc(nm(peer))}</button>`:(m.public?(m.uid===S.me.uid&&m.sharedTo?"Shared with "+Object.keys(m.sharedTo).map(nm).join(", "):"Shared with you"):"Shared publicly");
   return `<div class="card"><div class="row">${av(m.uid,"sm")}<div class="grow"><button class="linklike" data-act="thread" data-id="${m.id}"><b>${esc(nm(m.uid))}</b></button><div class="mut small">${when(m.t)} · ${where}</div></div>${m.uid===S.me.uid?`<button class="ib" data-act="pdel" data-id="${m.id}">${ic("trash")}</button>`:""}</div>${m.text?`<p style="white-space:pre-wrap">${esc(m.text)}</p>`:""}${media?`<div style="margin-top:10px">${media}</div>`:""}${inThread?"":`<div class="act"><button class="${n.includes(S.me.uid)?"on":""}" data-act="like" data-id="${m.id}">${ic("heart")}${n.length}</button><button data-act="thread" data-id="${m.id}">${ic("chat")}${nc}</button>${m.uid===S.me.uid&&m.cid?`<button data-act="shareMoment" data-id="${m.id}">${ic("share")} Share</button>`:""}</div>`}</div>`;
 };
+const REACTION_CHOICES=["❤️","😂","😍","👍","🔥","🥰","😭","😮","👏","🙏","💯","🎉","😎","🤔","😢","🤣","😘","🤩","🙌","💀","✨","💔","😡","👀"];
+const DEFAULT_REACTIONS=["❤️","😂","😍","👍","🔥","🥰","😭","😮","👏","🙏"];
+const emojiSettings=()=>{
+  const selected=S.set.favoriteEmojis||DEFAULT_REACTIONS;
+  return `<div class="card" style="text-align:left"><h3 style="margin:0 0 6px">Favourite reaction emojis</h3><div class="mut small">Choose up to 10. Hold any chat message, photo, video or file to react.</div><div class="small mut" style="margin-top:8px">${selected.length}/10 selected</div><div class="fav-grid">${REACTION_CHOICES.map(e=>`<button type="button" class="${selected.includes(e)?"on":""}" data-act="favEmoji" data-emoji="${e}" ${!selected.includes(e)&&selected.length>=10?"disabled":""} aria-label="Toggle ${e}">${e}</button>`).join("")}</div></div>`;
+};
 const profCard=()=>S.editProf
   ?`<div class="card" style="text-align:left"><label class="small mut" style="display:block;margin-bottom:6px">Username</label><input id="unm" maxlength="24" value="${esc(nm(S.me.uid))}"><label class="small mut" style="display:block;margin:12px 0 6px">Bio</label><textarea id="ubio" rows="3" maxlength="160" placeholder="Tell people about you">${esc(S.users[S.me.uid]?.bio||"")}</textarea><div class="row" style="margin-top:12px"><button class="btn sm" data-act="saveprof">Save</button><button class="btn soft sm" data-act="cancelprof">Cancel</button></div></div>`
   :`<div class="card" style="text-align:left"><div class="small mut">Username</div><div style="margin-top:4px">${esc(nm(S.me.uid))}</div><div class="small mut" style="margin-top:12px">Bio</div><div style="margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere">${S.users[S.me.uid]?.bio?esc(S.users[S.me.uid].bio):'<span class="mut">No bio yet</span>'}</div><button class="btn sm" style="margin-top:12px" data-act="editprof">Edit profile</button></div>`;
@@ -730,6 +754,7 @@ function draw(){
     feed:`<div class="pad"><div class="seg" style="margin-bottom:12px"><button class="${S.feedTab==="shared"?"on":""}" data-act="feedtab" data-tab="shared">Shared</button><button class="${S.feedTab==="mine"?"on":""}" data-act="feedtab" data-tab="mine">Mine</button><button class="${S.feedTab==="friends"?"on":""}" data-act="feedtab" data-tab="friends">Friends</button></div><div class="card"><textarea id="ptxt" rows="2" placeholder="Write a Moment…"></textarea><div class="mut small" style="margin:6px 0">You pick exactly who gets it.</div><div class="row" style="margin-top:10px"><button class="btn soft sm" data-act="pickimg">${ic("clip")} Photo</button><span class="mut small grow ell" id="pname"></span><button class="btn sm" data-act="post">Share…</button></div></div><div id="feed"></div></div><input type="file" id="pfile" accept="image/*" hidden>`,
     me:`<div class="pad center"><div data-act="avatar" style="display:inline-block;margin-top:20px">${av(S.me.uid,"big")}</div><h2>${esc(nm(S.me.uid))}</h2><div class="mut small">${esc(S.me.email)}</div><p class="mut small">Tap the photo to change it</p>
     ${profCard()}
+    ${emojiSettings()}
     <button class="btn soft" data-act="logout">Log out</button>${bubSettings()}</div><input type="file" id="afile" accept="image/*" hidden>`
   };
   const titles={chats:"Chats",feed:"Moments",me:"Profile"};
@@ -744,7 +769,7 @@ function fill(){
   if($("#bprev"))bubPrev();
   if($("#bgal"))$("#bgal").innerHTML=galHTML();
   const m=$("#msgs");
-  if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+S.msgs.reduce((a,x)=>a+(x.edited||0),0)+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
+  if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+S.msgs.reduce((a,x)=>a+(x.edited||0)+JSON.stringify(x.reactions||{}).length,0)+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
   applyBg();
   if($("#list"))$("#list").innerHTML=listHTML();
   if($("#feed")){
@@ -1152,6 +1177,21 @@ function showMenu(b){
   mn.style.top=Math.max(70,Math.min(r.bottom+6,innerHeight-200))+"px";mn.style.left=Math.max(8,Math.min(r.left,innerWidth-180))+"px";
   mn.classList.add("show");$("#ov").classList.add("show");navigator.vibrate?.(20);
 }
+function closeReactionPicker(){const p=$("#reactPop");p.classList.remove("show");p.innerHTML="";S.reactTarget=null}
+function openReactionPicker(b){
+  const row=b.closest(".mr"),id=row?.dataset.id,m=msgOf(id);if(!m||!S.chat)return;
+  hideMenu();S.reactTarget=id;S.menu=id;
+  const choices=S.set.favoriteEmojis?.length?S.set.favoriteEmojis:DEFAULT_REACTIONS,p=$("#reactPop");
+  p.innerHTML=choices.map(e=>`<button type="button" data-act="reactEmoji" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")+`<button type="button" class="react-more" data-act="reactMore">More</button>`;
+  const r=b.getBoundingClientRect();p.style.top=Math.max(8,Math.min(r.top-54,innerHeight-58))+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-300))+"px";
+  p.classList.add("show");navigator.vibrate?.(20);
+}
+async function saveReaction(emoji){
+  const id=S.reactTarget||S.menu,m=msgOf(id);if(!m||!S.chat||!emoji)return;
+  const cid=cidOf(S.me.uid,S.chat),key=emojiKey(emoji),p=ref(db,`chats/${cid}/msgs/${id}/reactions/${key}/${S.me.uid}`);
+  const active=!!m.reactions?.[key]?.[S.me.uid];closeReactionPicker();
+  try{if(active)await remove(p);else await set(p,true)}catch(e){toast("Could not save reaction: "+(e.message||e))}
+}
 let lastTap=0,lastEl=null,lpHit=false;
 const askDelChat=cid=>{S.dchat=cid;S.pdel=null;const w=S.chats[cid]?.with,who=w&&S.users[w]?nm(w):"this person";$("#dh").textContent="Delete chat?";$("#dp").textContent="Every message with "+who+" is deleted for both of you. This can't be undone.";$("#dm").classList.add("show");navigator.vibrate?.(20)};
 async function delChat(cid){
@@ -1274,7 +1314,15 @@ const A={
     }catch(e){$("#err").textContent=String(e.code||e.message).replace("auth/","").replace(/-/g," ")}
   },
   /* replies + menu */
-  reply:()=>{const m=msgOf(S.menu);hideMenu();if(m)startReply(m)},
+  favEmoji:e=>{
+    const emoji=e.dataset.emoji,old=S.set.favoriteEmojis||DEFAULT_REACTIONS.slice(),next=old.includes(emoji)?old.filter(x=>x!==emoji):[...old,emoji];
+    if(next.length>10)return toast("Choose up to 10 emojis");
+    update(ref(db,"settings/"+S.me.uid),{favoriteEmojis:next});
+  },
+  reactEmoji:e=>saveReaction(e.dataset.emoji),
+  reactExisting:e=>{S.reactTarget=e.dataset.id;saveReaction(e.dataset.emoji)},
+  reactMore:()=>{const id=S.reactTarget,row=Array.from(document.querySelectorAll(".mr")).find(x=>x.dataset.id===id)?.querySelector(".b");closeReactionPicker();if(row)showMenu(row)},
+  reply:()=>{const m=msgOf(S.menu);closeReactionPicker();hideMenu();if(m)startReply(m)},
   noreply:()=>{S.reply=null;rbar()},
   edit:()=>{const m=msgOf(S.menu);hideMenu();if(!m||m.from!==S.me.uid||!m.text||m.url)return;S.edit=m.id;S.reply=null;rbar();const i=$("#txt");i.value=m.text;i.focus()},
   noedit:()=>{S.edit=null;const i=$("#txt");if(i)i.value="";rbar()},
@@ -1309,7 +1357,7 @@ const A={
     }
     else delMsg(S.menu);
   },
-  closemenu:hideMenu,
+  closemenu:()=>{hideMenu();closeReactionPicker()},
   /* one tap = play/pause, double tap = full screen (double tap again = back) */
   vptoggle:(el,e)=>{
     if(e.target.closest(".vpbar"))return;
@@ -1342,7 +1390,7 @@ const A={
   cdecline:()=>{if(S.inc){cid0=S.inc.cid;peer=S.inc.from}endCall(false,"declined")},
   cend:()=>endCall()
 };
-document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(el)A[el.dataset.act]?.(el,e)});
+document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(el)A[el.dataset.act]?.(el,e);else if(!e.target.closest("#reactPop"))closeReactionPicker()});
 document.addEventListener("input",e=>{
   if(!e.target.matches(".ap-seek"))return;
   const p=e.target.closest(".ap"),a=p?.querySelector("audio");
@@ -1381,6 +1429,7 @@ function goBack(){  /* true = handled something, false = already home */
   if(showing("#sp")){A.spclose();return true}
   if(showing("#pm")){A.pclose();return true}
   if(showing("#menu")){hideMenu();return true}
+  if(showing("#reactPop")){closeReactionPicker();return true}
   if(showing("#viewer")){A.closeview();return true}  /* full-screen file -> the chat / Moments it came from */
   if(showing("#fp")){fpBack();return true}
   if(showing("#th")){A.thclose();return true}
@@ -1460,7 +1509,7 @@ let sx=0,sy=0,sr=null,sd=0;
 document.addEventListener("touchstart",e=>{
   if(e.target.closest(".vpbar"))return;
   lpHit=false;
-  const b=e.target.closest(".b");if(b)pt=setTimeout(()=>{sr=null;showMenu(b)},450);
+  const b=e.target.closest(".b");if(b)pt=setTimeout(()=>{sr=null;openReactionPicker(b)},450);
   const it=!S.chat&&e.target.closest(".item[data-cid]");
   if(it&&S.chats[it.dataset.cid]){const c=it.dataset.cid;pt=setTimeout(()=>{lpHit=true;askDelChat(c)},500)}
   const r=e.target.closest(".mr");if(r&&!r.classList.contains("cx")&&!e.target.closest("audio")){sr=r;sx=e.touches[0].clientX;sy=e.touches[0].clientY;sd=0}
@@ -1470,7 +1519,7 @@ document.addEventListener("touchmove",e=>{if(!sr)return;const dx=e.touches[0].cl
 document.addEventListener("touchend",()=>{if(!sr)return;if(sd>=55){const m=msgOf(sr.dataset.id);if(m)startReply(m)}sr.style.transform="";sr=null},{passive:true});
 ["touchend","touchmove","touchcancel"].forEach(t=>document.addEventListener(t,()=>clearTimeout(pt),{passive:true}));
 document.addEventListener("contextmenu",e=>{
-  const b=e.target.closest(".b");if(b){e.preventDefault();showMenu(b);return}
+  const b=e.target.closest(".b");if(b){e.preventDefault();openReactionPicker(b);return}
   const it=!S.chat&&e.target.closest(".item[data-cid]");if(it&&S.chats[it.dataset.cid]){e.preventDefault();lpHit=true;askDelChat(it.dataset.cid)}
 });
 /* video player: tap = play/pause, drag the thin line to seek */
