@@ -1215,7 +1215,7 @@ function closeReactionPicker(){const p=$("#reactPop");p.classList.remove("show")
 function openReactionPicker(b){
   const row=b.closest(".mr"),id=row?.dataset.id,m=msgOf(id);if(!m||!S.chat)return;
   hideMenu();S.reactTarget=id;S.menu=id;
-  const choices=(S.set.favoriteEmojis||[]).filter(Boolean),shown=choices.length?choices:DEFAULT_REACTIONS,p=$("#reactPop"),user=S.users[m.from]||{};
+  const choices=(S.set.favoriteEmojis||[]).filter(Boolean),shown=[...new Set([...choices,...DEFAULT_REACTIONS])],p=$("#reactPop"),user=S.users[m.from]||{};
   const name=nm(m.from),bio=String(user.bio||"").trim();
   p.innerHTML=`<div class="react-profile">
     ${av(m.from)}
