@@ -747,8 +747,8 @@ const REACTION_CHOICES=["❤️","😂","😍","👍","🔥","🥰","😭","😮
 const DEFAULT_REACTIONS=["❤️","😂","😍","👍","🔥","🥰","😭","😮","👏","🙏"];
 const emojiSettings=()=>{
   const selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[];
-  const slot=S.favSlot??selected.length;
-  return `<details class="settings-fold" open><summary><span>Favourite emojis<small>${selected.length} of 10 selected · tap a slot to change it</small></span></summary><div class="settings-fold-body" id="favSettings">
+  const slot=S.favSlot??Math.max(0,selected.findIndex(x=>!x));
+  return `<details class="settings-fold" open><summary><span>Favourite emojis<small>${selected.filter(Boolean).length} of 10 selected · tap a slot to change it</small></span></summary><div class="settings-fold-body" id="favSettings">
     <div class="fav-slots">${Array.from({length:10},(_,i)=>`<button type="button" class="${slot===i?"active":""}" data-act="favSlot" data-slot="${i}">${selected[i]||"＋"}<small>${i+1}</small></button>`).join("")}</div>
     <div class="mut small">Choose a slot, then choose the emoji for it. Empty slots can be filled until you have 10.</div>
     <div class="fav-choices">${REACTION_CHOICES.map(e=>`<button type="button" data-act="favChoose" data-emoji="${e}" aria-label="Set slot ${slot+1} to ${e}">${e}</button>`).join("")}</div>
@@ -791,7 +791,7 @@ function fill(){
   const b=$("#bdg");if(b){const n=Object.entries(S.chats).filter(([c,v])=>isUnread(c,v)).length;b.hidden=!n;b.textContent=n}
   if($("#bprev"))bubPrev();
   if($("#bgal"))$("#bgal").innerHTML=galHTML();
-  if($("#favSettings")&&!$("#favSettings").contains(document.activeElement)){const box=$("#favSettings"),selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[],slot=S.favSlot??selected.length;box.querySelector(".fav-slots").innerHTML=Array.from({length:10},(_,i)=>`<button type="button" class="${slot===i?"active":""}" data-act="favSlot" data-slot="${i}">${selected[i]||"＋"}<small>${i+1}</small></button>`).join("");const small=box.closest(".settings-fold")?.querySelector("summary small");if(small)small.textContent=selected.length+" of 10 selected · tap a slot to change it";}
+  if($("#favSettings")&&!$("#favSettings").contains(document.activeElement)){const box=$("#favSettings"),selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[],slot=S.favSlot??selected.length;box.querySelector(".fav-slots").innerHTML=Array.from({length:10},(_,i)=>`<button type="button" class="${slot===i?"active":""}" data-act="favSlot" data-slot="${i}">${selected[i]||"＋"}<small>${i+1}</small></button>`).join("");const small=box.closest(".settings-fold")?.querySelector("summary small");if(small)small.textContent=selected.filter(Boolean).length+" of 10 selected · tap a slot to change it";}
   const m=$("#msgs");
   if(m){const sig=S.msgs.length+":"+(S.msgs.at(-1)?.id||"")+":"+JSON.stringify(S.msgs.map(x=>[x.edited||0,x.reactions||{}]))+":"+JSON.stringify([S.bto[S.chat]||0,S.bub[S.chat]||0,S.set.mine||0,S.set.theirs||0,S.set.r||0]);if(m.dataset.sig!==sig){m.dataset.sig=sig;const end=m.scrollHeight-m.scrollTop-m.clientHeight<80;m.innerHTML=S.msgs.map(msgHTML).join("")||'<div class="hint">Say hi 👋</div>';if(end)m.scrollTop=m.scrollHeight}}
   applyBg();
@@ -1350,13 +1350,14 @@ const A={
   /* replies + menu */
   favSlot:e=>{S.favSlot=Number(e.dataset.slot);const box=$("#favSettings");if(box){const selected=Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[];box.querySelectorAll(".fav-slots button").forEach((b,i)=>{b.classList.toggle("active",i===S.favSlot)});box.querySelectorAll(".fav-choices button").forEach(b=>b.setAttribute("aria-label","Set slot "+(S.favSlot+1)+" to "+b.dataset.emoji));}},
   favChoose:e=>{
-    const emoji=e.dataset.emoji,slot=S.favSlot??((S.set.favoriteEmojis||[]).length),next=[...(Array.isArray(S.set.favoriteEmojis)?S.set.favoriteEmojis:[])];
+    const emoji=e.dataset.emoji,slot=S.favSlot??0,next=Array.from({length:10},(_,i)=>(S.set.favoriteEmojis||[])[i]||"");
     if(slot>9)return toast("Select one of the 10 slots");
-    const duplicate=next.indexOf(emoji);if(duplicate>=0&&duplicate!==slot)next[duplicate]=null;
-    next[slot]=emoji;const compact=next.filter(Boolean);
-    S.set={...S.set,favoriteEmojis:compact};update(ref(db,"settings/"+S.me.uid),{favoriteEmojis:compact});
-    S.favSlot=Math.min(compact.length,9);const area=$("#favSettings");if(area){const slots=area.querySelector(".fav-slots");slots.innerHTML=Array.from({length:10},(_,i)=>`<button type="button" class="${S.favSlot===i?"active":""}" data-act="favSlot" data-slot="${i}">${compact[i]||"＋"}<small>${i+1}</small></button>`).join("");area.querySelectorAll(".fav-choices button").forEach(b=>b.setAttribute("aria-label","Set slot "+(S.favSlot+1)+" to "+b.dataset.emoji));}
-    const small=document.querySelector(".settings-fold small");if(small)small.textContent=compact.length+" of 10 selected · tap a slot to change it";
+    const duplicate=next.indexOf(emoji);if(duplicate>=0&&duplicate!==slot)next[duplicate]="";
+    next[slot]=emoji;
+    S.set={...S.set,favoriteEmojis:next};update(ref(db,"settings/"+S.me.uid),{favoriteEmojis:next});
+    S.favSlot=next.findIndex(x=>!x);if(S.favSlot<0)S.favSlot=0;
+    const area=$("#favSettings");if(area){const slots=area.querySelector(".fav-slots");slots.innerHTML=Array.from({length:10},(_,i)=>`<button type="button" class="${S.favSlot===i?"active":""}" data-act="favSlot" data-slot="${i}">${next[i]||"＋"}<small>${i+1}</small></button>`).join("");area.querySelectorAll(".fav-choices button").forEach(b=>b.setAttribute("aria-label","Set slot "+(S.favSlot+1)+" to "+b.dataset.emoji));}
+    const small=document.querySelector(".settings-fold small");if(small)small.textContent=next.filter(Boolean).length+" of 10 selected · tap a slot to change it";
   },
   reactEmoji:e=>saveReaction(e.dataset.emoji),
   reactExisting:e=>{S.reactTarget=e.dataset.id;saveReaction(e.dataset.emoji)},
