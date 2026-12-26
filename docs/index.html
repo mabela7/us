@@ -189,13 +189,23 @@ input:focus,textarea:focus{border-color:var(--acc2)}
 .linklike{border:0;background:none;color:inherit;padding:0;font:inherit;text-align:left;cursor:pointer}.linklike:hover{text-decoration:underline}
 .chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--mut);flex:none;display:grid;place-items:center;font-size:13px;color:#fff}
 .item.sel .chk{background:var(--acc);border-color:var(--acc)}
-.react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:10px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 35px #0009;width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
-.react-pop.show{display:flex}.react-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
-.react-strip button{height:48px;border-radius:8px;font-size:30px;display:grid;place-items:center;background:transparent}
+.react-pop{position:fixed;z-index:190;display:none;flex-direction:column;gap:9px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0008;width:min(304px,calc(100vw - 20px));max-width:calc(100vw - 20px);overflow:hidden;contain:layout paint}
+.react-pop.show{display:flex}
+.react-profile{display:flex;align-items:center;gap:10px;min-width:0;padding:1px 1px 8px}
+.react-profile .av{width:38px;height:38px;min-width:38px;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.react-profile .av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.react-profile-info{min-width:0;flex:1;line-height:1.25}
+.react-profile-name{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.react-profile-bio{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.react-strip{display:flex;gap:5px;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:none;touch-action:pan-x;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:1px 0 5px;user-select:none;-webkit-user-select:none}
+.react-strip::-webkit-scrollbar{display:none}
+.react-strip button{flex:0 0 48px;width:48px;height:48px;border-radius:12px;font-size:30px;display:grid;place-items:center;background:transparent;touch-action:pan-x}
 .react-strip button:active{background:#ffffff18}
-.react-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border-top:1px solid var(--line);padding-top:8px}
-.react-actions button{min-width:0;text-align:left;padding:10px 8px;border-radius:7px;background:transparent;font-size:14px}
+.react-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-top:1px solid var(--line);padding-top:7px}
+.react-actions button{min-width:0;min-height:42px;text-align:center;padding:8px 3px;border-radius:9px;background:transparent;font-size:12px;white-space:nowrap}
 .react-actions button:active{background:#ffffff18}.react-actions .del{color:var(--bad)}
+.react-actions button[hidden]{display:none}
+@media(max-width:360px){.react-pop{width:calc(100vw - 16px);padding:10px}.react-strip button{flex-basis:46px;width:46px;height:46px;font-size:29px}.react-actions button{font-size:11px}}
 .settings-fold{display:block;text-align:left;margin-top:18px;overflow:visible;border-bottom:1px solid var(--line);padding-bottom:12px}
 .settings-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;background:transparent;font-weight:650}
 .settings-fold>summary::-webkit-details-marker{display:none}
@@ -1205,18 +1215,26 @@ function closeReactionPicker(){const p=$("#reactPop");p.classList.remove("show")
 function openReactionPicker(b){
   const row=b.closest(".mr"),id=row?.dataset.id,m=msgOf(id);if(!m||!S.chat)return;
   hideMenu();S.reactTarget=id;S.menu=id;
-  const choices=(S.set.favoriteEmojis||[]).filter(Boolean),shown=choices.length?choices:DEFAULT_REACTIONS,p=$("#reactPop");
-  p.innerHTML=`<div class="react-strip">${shown.map(e=>`<button type="button" data-act="reactEmoji" data-emoji="${e}" aria-label="React ${e}">${e}</button>`).join("")}</div><div class="react-actions">
+  const choices=(S.set.favoriteEmojis||[]).filter(Boolean),shown=choices.length?choices:DEFAULT_REACTIONS,p=$("#reactPop"),user=S.users[m.from]||{};
+  const name=nm(m.from),bio=String(user.bio||"").trim();
+  p.innerHTML=`<div class="react-profile">
+    ${av(m.from)}
+    <div class="react-profile-info"><div class="react-profile-name" title="${esc(name)}">${esc(name)}</div><div class="react-profile-bio" title="${esc(bio)}">${esc(bio||" ")}</div></div>
+  </div>
+  <div class="react-strip" role="group" aria-label="Emoji reactions">${shown.map(e=>`<button type="button" data-act="reactEmoji" data-emoji="${esc(e)}" aria-label="React ${esc(e)}">${e}</button>`).join("")}</div>
+  <div class="react-actions">
     <button type="button" data-act="reply">↩ Reply</button>
-    ${m.text||m.url?`<button type="button" data-act="copy">📋 Copy</button>`:""}
-    ${m.from===S.me.uid&&m.text&&!m.url&&!m.call&&!m.bub&&!m.momentId?`<button type="button" data-act="edit">✏ Edit</button>`:""}
-    ${m.url?`<button type="button" data-act="dl">⬇ Download</button>`:""}
-    ${m.from===S.me.uid?`<button type="button" class="del" data-act="del">⌫ Delete</button>`:""}
+    <button type="button" data-act="copy" ${m.text||m.url?"":"hidden"}>Copy</button>
+    ${m.from===S.me.uid?`<button type="button" class="del" data-act="del">Delete</button>`:""}
+    ${m.from===S.me.uid&&m.text&&!m.url&&!m.call&&!m.bub&&!m.momentId?`<button type="button" data-act="edit">Edit</button>`:""}
+    ${m.url?`<button type="button" data-act="dl">Download</button>`:""}
   </div>`;
   p.classList.add("show");
-  const r=b.getBoundingClientRect(),pr=p.getBoundingClientRect();
-  const top=Math.max(8,Math.min(r.top-pr.height-12,innerHeight-pr.height-8));
-  const left=Math.max(8,Math.min(r.left,innerWidth-pr.width-8));
+  const r=b.getBoundingClientRect(),pr=p.getBoundingClientRect(),gap=8;
+  let top=r.top-pr.height-10;
+  if(top<gap)top=Math.min(innerHeight-pr.height-gap,r.bottom+10);
+  top=Math.max(gap,Math.min(top,innerHeight-pr.height-gap));
+  const left=Math.max(gap,Math.min(r.left,innerWidth-pr.width-gap));
   p.style.top=top+"px";p.style.left=left+"px";
   navigator.vibrate?.(20);
 }
